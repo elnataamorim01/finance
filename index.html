@@ -340,6 +340,13 @@
             border-bottom: 1px solid var(--border-color);
         }
 
+        /* Added container for dual bars side by side */
+        .bars-container {
+            display: flex;
+            gap: 4px;
+            align-items: flex-end;
+        }
+
         .bar-group {
             display: flex;
             flex-direction: column;
@@ -350,17 +357,38 @@
         }
 
         .bar {
-            width: 40px;
+            width: 20px; /* Changed from 40px to 20px */
             max-width: 100%;
-            background: linear-gradient(180deg, var(--accent-blue), rgba(59, 130, 246, 0.5));
-            border-radius: 6px 6px 0 0;
+            background: linear-gradient(180deg, var(--accent-red), rgba(239, 68, 68, 0.5)); /* Changed default to red */
+            border-radius: 4px 4px 0 0; /* Changed radius */
             transition: var(--transition);
             cursor: pointer;
             position: relative;
         }
 
-        .bar:hover {
-            background: linear-gradient(180deg, var(--accent-blue-hover), var(--accent-blue));
+        /* Added bar-expense and bar-balance styles */
+        .bar-expense {
+            background: linear-gradient(180deg, var(--accent-red), rgba(239, 68, 68, 0.5));
+        }
+
+        .bar-expense:hover {
+            background: linear-gradient(180deg, #dc2626, var(--accent-red));
+        }
+
+        .bar-balance {
+            background: linear-gradient(180deg, var(--accent-green), rgba(34, 197, 94, 0.5));
+        }
+
+        .bar-balance:hover {
+            background: linear-gradient(180deg, #16a34a, var(--accent-green));
+        }
+
+        .bar-balance.negative {
+            background: linear-gradient(180deg, var(--accent-yellow), rgba(234, 179, 8, 0.5));
+        }
+
+        .bar-balance.negative:hover {
+            background: linear-gradient(180deg, #ca8a04, var(--accent-yellow));
         }
 
         .bar-label {
@@ -390,6 +418,37 @@
         .bar:hover .bar-tooltip {
             opacity: 1;
         }
+
+        /* Added chart legend */
+        .chart-legend {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            margin-top: 16px;
+        }
+
+        .chart-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .chart-legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+
+        .chart-legend-color.expense {
+            background-color: var(--accent-red);
+        }
+
+        .chart-legend-color.balance {
+            background-color: var(--accent-green);
+        }
+
 
         /* ==================== PIECHARTS ==================== */
         .pie-chart-container {
@@ -1061,12 +1120,13 @@
                 <!-- Charts -->
                 <div class="charts-container">
                     <div class="card chart-wrapper">
-                        <h3>Gastos dos Últimos Meses</h3>
+                        <h3>Gastos e Sobras dos Últimos Meses</h3>
                         <div class="chart-canvas">
                             <div class="bar-chart" id="bar-chart">
                                 <!-- Bars populated by JS -->
                             </div>
                         </div>
+                        <div class="chart-legend" id="bar-chart-legend"></div>
                     </div>
                     <div class="card chart-wrapper">
                         <h3>Distribuição de Gastos do Mês</h3>
@@ -1454,33 +1514,55 @@
             const container = document.getElementById('bar-chart');
             container.innerHTML = '';
             
-            // Get data for last 12 months
             const chartData = last12Months.map(m => {
-                const { totalExpenses } = calculateMonthTotals(m.key);
+                const { totalIncome, totalExpenses, balance } = calculateMonthTotals(m.key);
                 return {
                     label: monthNames[m.month].substring(0, 3),
-                    value: totalExpenses
+                    expenses: totalExpenses,
+                    balance: balance
                 };
             });
             
-            const maxValue = Math.max(...chartData.map(d => d.value), 1); // Ensure maxValue is at least 1 to avoid division by zero
+            const maxExpense = Math.max(...chartData.map(d => d.expenses), 1);
+            const maxBalance = Math.max(...chartData.map(d => Math.abs(d.balance)), 1);
+            const maxValue = Math.max(maxExpense, maxBalance);
             
             chartData.forEach(item => {
                 const barGroup = document.createElement('div');
                 barGroup.className = 'bar-group';
                 
-                // Calculate height, ensure minimum height and max height for visual appeal if needed
-                const height = (item.value / maxValue) * 200; 
+                const expenseHeight = (item.expenses / maxValue) * 200;
+                const balanceHeight = (Math.abs(item.balance) / maxValue) * 200;
+                const balanceClass = item.balance < 0 ? 'negative' : '';
                 
                 barGroup.innerHTML = `
-                    <div class="bar" style="height: ${Math.max(height, 4)}px;">
-                        <div class="bar-tooltip">${formatCurrency(item.value)}</div>
+                    <div class="bars-container">
+                        <div class="bar bar-expense" style="height: ${Math.max(expenseHeight, 4)}px;">
+                            <div class="bar-tooltip">Gastos: ${formatCurrency(item.expenses)}</div>
+                        </div>
+                        <div class="bar bar-balance ${balanceClass}" style="height: ${Math.max(balanceHeight, 4)}px;">
+                            <div class="bar-tooltip">Sobra: ${formatCurrency(item.balance)}</div>
+                        </div>
                     </div>
                     <span class="bar-label">${item.label}</span>
                 `;
                 
                 container.appendChild(barGroup);
             });
+            
+            const legendContainer = document.getElementById('bar-chart-legend');
+            if (legendContainer) {
+                legendContainer.innerHTML = `
+                    <div class="chart-legend-item">
+                        <span class="chart-legend-color expense"></span>
+                        <span>Gastos</span>
+                    </div>
+                    <div class="chart-legend-item">
+                        <span class="chart-legend-color balance"></span>
+                        <span>Sobra</span>
+                    </div>
+                `;
+            }
         }
 
         function updatePieChart(monthKey) {
